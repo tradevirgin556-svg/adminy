@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ANYTIME Admin Panel</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg, #03642b, #09a04a);
+    color: white;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+  }
+  .container {
+    max-width: 800px;
+    width: 95%;
+    background: rgba(255,255,255,0.1);
+    border-radius: 15px;
+    padding: 20px;
+    box-shadow: 0 0 20px rgba(0,0,0,0.3);
+  }
+  h2, h3 { text-align: center; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+  }
+  th, td {
+    border: 1px solid rgba(255,255,255,0.3);
+    padding: 10px;
+    text-align: center;
+  }
+  th { background: rgba(0,0,0,0.3); }
+  input {
+    padding: 6px;
+    border: none;
+    border-radius: 5px;
+    width: 100px;
+  }
+  button {
+    background: #04b654;
+    border: none;
+    color: white;
+    padding: 6px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  button:hover { background: #029e4b; }
+  .hidden { display: none; }
+  .log-section {
+    margin-top: 30px;
+  }
+  .log-box {
+    background: rgba(255,255,255,0.15);
+    padding: 10px;
+    border-radius: 10px;
+    max-height: 200px;
+    overflow-y: auto;
+  }
+  .login-box { max-width: 400px; margin: auto; }
+  .login-box input { width: 100%; margin: 10px 0; padding: 10px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Admin Login -->
+  <div id="loginPage" class="login-box">
+    <h2>Admin Login</h2>
+    <input type="text" id="adminUser" placeholder="Username">
+    <input type="password" id="adminPass" placeholder="Password">
+    <button onclick="adminLogin()">Login</button>
+  </div>
+
+  <!-- Admin Panel -->
+  <div id="adminPanel" class="hidden">
+    <h2>ANYTIME ADMIN PANEL</h2>
+    <p style="text-align:center;">Manage users, credit balances, and view logs.</p>
+
+    <h3>Registered Users</h3>
+    <table id="userTable">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Phone</th>
+          <th>Balance (UGX)</th>
+          <th>Credit</th>
+          <th>Deduct</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <div class="log-section">
+      <h3>Activity Logs</h3>
+      <div id="logs" class="log-box"></div>
+    </div>
+
+    <div style="text-align:center; margin-top:20px;">
+      <button onclick="logout()">Logout</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Admin credentials
+  const adminUsername = "kwireza";
+  const adminPassword = "lawrence";
+
+  // Load users and logs from localStorage
+  let users = JSON.parse(localStorage.getItem("users") || "{}");
+  let logs = JSON.parse(localStorage.getItem("logs") || "[]");
+
+  // Add default user if empty
+  if(Object.keys(users).length === 0){
+    users["0777000000"] = {
+      name: "Demo User",
+      phone: "0777000000",
+      pass: "1234",
+      balance: 50000
+    };
+    localStorage.setItem("users", JSON.stringify(users));
+  }
+
+  const loginPage = document.getElementById("loginPage");
+  const adminPanel = document.getElementById("adminPanel");
+  const userTable = document.querySelector("#userTable tbody");
+  const logsBox = document.getElementById("logs");
+
+  // Admin login function
+  function adminLogin() {
+    const u = document.getElementById("adminUser").value.trim();
+    const p = document.getElementById("adminPass").value;
+    if(u === adminUsername && p === adminPassword){
+      loginPage.classList.add("hidden");
+      adminPanel.classList.remove("hidden");
+      renderUsers();
+      renderLogs();
+    } else {
+      alert("Wrong credentials!");
+    }
+  }
+
+  // Render users table
+  function renderUsers() {
+    userTable.innerHTML = "";
+    for (let phone in users) {
+      const u = users[phone];
+      const row = document.createElement("tr");
+      row.innerHTML = `
+        <td>${u.name}</td>
+        <td>${u.phone}</td>
+        <td>${u.balance.toLocaleString()}</td>
+        <td>
+          <input type="number" id="add_${phone}" placeholder="UGX">
+          <button onclick="credit('${phone}')">Add</button>
+        </td>
+        <td>
+          <input type="number" id="ded_${phone}" placeholder="UGX">
+          <button onclick="deduct('${phone}')">Deduct</button>
+        </td>
+      `;
+      userTable.appendChild(row);
+    }
+  }
+
+  // Credit user balance
+  function credit(phone) {
+    const amt = parseInt(document.getElementById("add_" + phone).value);
+    if(!amt || amt <= 0) return alert("Enter valid amount");
+    users[phone].balance += amt;
+    saveData();
+    addLog(`Credited UGX ${amt} to ${users[phone].name} (${phone})`);
+    renderUsers();
+  }
+
+  // Deduct user balance
+  function deduct(phone) {
+    const amt = parseInt(document.getElementById("ded_" + phone).value);
+    if(!amt || amt <= 0) return alert("Enter valid amount");
+    if(users[phone].balance < amt) return alert("Insufficient balance");
+    users[phone].balance -= amt;
+    saveData();
+    addLog(`Deducted UGX ${amt} from ${users[phone].name} (${phone})`);
+    renderUsers();
+  }
+
+  // Add log entry
+  function addLog(msg) {
+    const entry = `${new Date().toLocaleString()} - ${msg}`;
+    logs.unshift(entry);
+    localStorage.setItem("logs", JSON.stringify(logs));
+    renderLogs();
+  }
+
+  // Render logs
+  function renderLogs() {
+    logsBox.innerHTML = logs.map(l => `<p>${l}</p>`).join("");
+  }
+
+  // Save users to localStorage
+  function saveData() {
+    localStorage.setItem("users", JSON.stringify(users));
+  }
+
+  // Logout admin
+  function logout() {
+    adminPanel.classList.add("hidden");
+    loginPage.classList.remove("hidden");
+    document.getElementById("adminUser").value = "";
+    document.getElementById("adminPass").value = "";
+  }
+</script>
+</body>
+</html>
